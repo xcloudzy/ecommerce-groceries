@@ -14,6 +14,7 @@ const ShopContextProvider = (props) => {
   const [cartItems, setCartItems] = useState({});
   const [products, setProducts] = useState([]);
   const [token, setToken] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState(null); // { label, street, city, ... }
   const navigate = useNavigate();
 
   const addToCart = async (itemId, size) => {
@@ -170,7 +171,9 @@ const ShopContextProvider = (props) => {
     backendUrl,
     token,
     setToken,
-    setCartItems
+    setCartItems,
+    deliveryAddress,
+    setDeliveryAddress,
   };
 
   return (

@@ -2,28 +2,29 @@ import React, { useContext, useState, useRef, useEffect } from "react";
 import { assets } from "../assets/assets";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { ShopContext } from "../context/ShopContext";
+import AddressPicker from "./AddressPicker";
 
 const Navbar = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
+  const [addressPickerOpen, setAddressPickerOpen] = useState(false);
   const inputRef = useRef(null);
+  const addressBtnRef = useRef(null);
   const navigate = useNavigate();
 
-  const { search, setSearch, getCartCount, token, setToken, setCartItems } = useContext(ShopContext);
+  const { search, setSearch, getCartCount, token, setToken, setCartItems, deliveryAddress } = useContext(ShopContext);
 
-  // Auto-focus when bar opens
+  // Auto-focus when search bar opens
   useEffect(() => {
     if (searchOpen) setTimeout(() => inputRef.current?.focus(), 50);
   }, [searchOpen]);
 
-  // Submit search → navigate to /collection with results
   const handleSearch = () => {
     const q = searchValue.trim();
     if (!q) return;
-    setSearch(q);           // set in context — Collection.jsx will pick this up
+    setSearch(q);
     navigate("/collection");
-    // Keep bar open so user can refine, but you can close here too
   };
 
   const handleKeyDown = (e) => {
@@ -31,24 +32,31 @@ const Navbar = () => {
     if (e.key === "Escape") closeSearch();
   };
 
-  // Explicitly cancel search
   const closeSearch = () => {
     setSearchOpen(false);
     setSearchValue("");
-    setSearch("");          // clear context so grid resets
+    setSearch("");
   };
 
-  // When the search input changes, live-update context so Collection filters in real time
   const handleChange = (e) => {
     setSearchValue(e.target.value);
-    setSearch(e.target.value); // live filtering while typing
+    setSearch(e.target.value);
   };
+
+  // Display text for the address button
+  const addressLabel = deliveryAddress
+    ? (deliveryAddress.label || deliveryAddress.city || 'Location')
+    : 'Select location';
+
+  const addressSub = deliveryAddress
+    ? [deliveryAddress.street, deliveryAddress.city].filter(Boolean).join(', ').slice(0, 30) || ''
+    : 'Where to deliver?';
 
   return (
     <div className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-gray-100 shadow-sm">
-      <div className="flex items-center justify-between h-16 px-4 sm:px-[5%] md:px-[7%] lg:px-[9%] font-medium transition-all">
+      <div className="flex items-center h-16 px-4 sm:px-[5%] md:px-[7%] lg:px-[9%] font-medium gap-3">
 
-        {/* Logo */}
+        {/* ── Logo ── */}
         <Link
           to="/"
           className={`flex items-center gap-2 flex-shrink-0 transition-all duration-300 ${searchOpen ? "hidden sm:flex" : "flex"}`}
@@ -59,8 +67,43 @@ const Navbar = () => {
           </span>
         </Link>
 
-        {/* Desktop Nav Links */}
-        <ul className={`hidden sm:flex gap-6 text-sm text-gray-600 font-semibold transition-all duration-300 ${searchOpen ? "opacity-0 pointer-events-none" : "opacity-100"}`}>
+        {/* Divider */}
+        <div className="hidden sm:block h-6 w-px bg-gray-200 flex-shrink-0" />
+
+        {/* ── Address Picker (right of logo) ── */}
+        <div className={`relative flex-shrink-0 transition-all duration-300 ${searchOpen ? 'hidden sm:block' : 'block'}`} ref={addressBtnRef}>
+          <button
+            onClick={() => setAddressPickerOpen(v => !v)}
+            className="flex items-center gap-2 group max-w-[160px] sm:max-w-[200px]"
+          >
+            <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors
+              ${deliveryAddress ? 'bg-emerald-500 text-white' : 'bg-emerald-50 text-emerald-600'}`}>
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </div>
+            <div className="text-left min-w-0 hidden sm:block">
+              <div className="flex items-center gap-1">
+                <p className={`text-xs font-extrabold truncate ${deliveryAddress ? 'text-emerald-600' : 'text-gray-700'}`}>
+                  {addressLabel}
+                </p>
+                <svg className={`w-3 h-3 flex-shrink-0 text-gray-400 transition-transform ${addressPickerOpen ? 'rotate-180' : ''}`}
+                  fill="none" stroke="currentColor" strokeWidth="3" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </div>
+              <p className="text-[10px] text-gray-400 truncate max-w-[120px]">{addressSub}</p>
+            </div>
+          </button>
+
+          {addressPickerOpen && (
+            <AddressPicker onClose={() => setAddressPickerOpen(false)} />
+          )}
+        </div>
+
+        {/* ── Nav Links (centered via flex-1) ── */}
+        <ul className={`hidden sm:flex flex-1 justify-center gap-6 text-sm text-gray-600 font-semibold transition-all duration-300 ${searchOpen ? "opacity-0 pointer-events-none" : "opacity-100"}`}>
           <NavLink to="/" className={({ isActive }) => `hover:text-emerald-600 transition-colors ${isActive ? "text-emerald-600" : ""}`}>
             HOME
           </NavLink>
@@ -69,8 +112,8 @@ const Navbar = () => {
           </NavLink>
         </ul>
 
-        {/* Right Side */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        {/* ── Right Side Icons ── */}
+        <div className="flex items-center gap-2 sm:gap-3 ml-auto">
 
           {/* ── Inline Expanding Search ── */}
           <div className={`flex items-center transition-all duration-300 ease-in-out overflow-hidden rounded-2xl border-2 
@@ -78,7 +121,6 @@ const Navbar = () => {
               ? "w-48 sm:w-80 border-emerald-400 bg-emerald-50 shadow-sm" 
               : "w-9 h-9 border-transparent hover:border-gray-200 hover:bg-gray-100"}`}
           >
-            {/* Search icon (always visible, acts as submit when open) */}
             <button
               type="button"
               onClick={() => searchOpen ? handleSearch() : setSearchOpen(true)}
@@ -90,8 +132,6 @@ const Navbar = () => {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
             </button>
-
-            {/* Input */}
             <input
               ref={inputRef}
               type="text"
@@ -102,8 +142,6 @@ const Navbar = () => {
               className={`bg-transparent outline-none text-sm text-gray-700 placeholder-gray-400 font-medium transition-all duration-300
                 ${searchOpen ? "flex-1 opacity-100 ml-2 w-auto" : "w-0 opacity-0"}`}
             />
-
-            {/* Clear × */}
             {searchOpen && (
               <button
                 type="button"
@@ -151,7 +189,7 @@ const Navbar = () => {
       </div>
 
       {/* Mobile slide-down menu */}
-      <div className={`sm:hidden overflow-hidden transition-all duration-300 ease-in-out bg-white border-t border-gray-100 ${mobileMenuOpen ? "max-h-48 opacity-100" : "max-h-0 opacity-0"}`}>
+      <div className={`sm:hidden overflow-hidden transition-all duration-300 ease-in-out bg-white border-t border-gray-100 ${mobileMenuOpen ? "max-h-56 opacity-100" : "max-h-0 opacity-0"}`}>
         <div className="flex flex-col px-5 py-3 gap-1">
           <NavLink to="/" onClick={() => setMobileMenuOpen(false)}
             className={({ isActive }) => `py-2.5 px-3 rounded-xl font-semibold text-sm transition-colors ${isActive ? "text-emerald-600 bg-emerald-50" : "text-gray-700 hover:bg-gray-100"}`}>
@@ -165,6 +203,13 @@ const Navbar = () => {
             className={({ isActive }) => `py-2.5 px-3 rounded-xl font-semibold text-sm transition-colors ${isActive ? "text-emerald-600 bg-emerald-50" : "text-gray-700 hover:bg-gray-100"}`}>
             📦 My Orders
           </NavLink>
+          {/* Mobile address section */}
+          <button
+            onClick={() => { setAddressPickerOpen(v => !v); setMobileMenuOpen(false); }}
+            className="flex items-center gap-2 py-2.5 px-3 rounded-xl text-sm text-gray-700 hover:bg-gray-100 font-semibold"
+          >
+            📍 {deliveryAddress ? `Delivering to ${addressLabel}` : 'Select delivery location'}
+          </button>
         </div>
       </div>
     </div>

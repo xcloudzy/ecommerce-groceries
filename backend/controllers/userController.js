@@ -154,4 +154,80 @@ const googleAuth = async (req, res) => {
   }
 };
 
-export { loginUser, registerUser, adminLogin, getUserProfile, googleAuth };
+// Add a new address
+const addAddress = async (req, res) => {
+  try {
+    const { userId } = req.body;
+    const { label, firstName, lastName, street, city, state, zipcode, country, phone, lat, lng, setDefault } = req.body;
+    const user = await userModel.findById(userId);
+    if (!user) return res.json({ success: false, message: "User not found" });
+
+    // If setDefault or first address, mark all others as non-default
+    if (setDefault || user.addresses.length === 0) {
+      user.addresses.forEach(a => { a.isDefault = false; });
+    }
+
+    user.addresses.push({ label, firstName, lastName, street, city, state, zipcode, country, phone, lat, lng,
+      isDefault: setDefault || user.addresses.length === 0 });
+    await user.save();
+    res.json({ success: true, addresses: user.addresses });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: error.message });
+  }
+};
+
+// Update an existing address
+const updateAddress = async (req, res) => {
+  try {
+    const { userId, addressId, ...fields } = req.body;
+    const user = await userModel.findById(userId);
+    if (!user) return res.json({ success: false, message: "User not found" });
+    const addr = user.addresses.id(addressId);
+    if (!addr) return res.json({ success: false, message: "Address not found" });
+    if (fields.setDefault) user.addresses.forEach(a => { a.isDefault = false; });
+    Object.assign(addr, fields);
+    await user.save();
+    res.json({ success: true, addresses: user.addresses });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: error.message });
+  }
+};
+
+// Delete an address
+const deleteAddress = async (req, res) => {
+  try {
+    const { userId, addressId } = req.body;
+    const user = await userModel.findById(userId);
+    if (!user) return res.json({ success: false, message: "User not found" });
+    user.addresses = user.addresses.filter(a => a._id.toString() !== addressId);
+    // Ensure at least one default if addresses remain
+    if (user.addresses.length > 0 && !user.addresses.some(a => a.isDefault)) {
+      user.addresses[0].isDefault = true;
+    }
+    await user.save();
+    res.json({ success: true, addresses: user.addresses });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: error.message });
+  }
+};
+
+// Set default address
+const setDefaultAddress = async (req, res) => {
+  try {
+    const { userId, addressId } = req.body;
+    const user = await userModel.findById(userId);
+    if (!user) return res.json({ success: false, message: "User not found" });
+    user.addresses.forEach(a => { a.isDefault = a._id.toString() === addressId; });
+    await user.save();
+    res.json({ success: true, addresses: user.addresses });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: error.message });
+  }
+};
+
+export { loginUser, registerUser, adminLogin, getUserProfile, googleAuth, addAddress, updateAddress, deleteAddress, setDefaultAddress };
+
