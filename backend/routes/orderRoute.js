@@ -1,5 +1,5 @@
 import express from "express"
-import { placeOrder, placeOrderStripe, allOrders, updateStatus, userOrders, verifyStripe } from "../controllers/orderController.js"
+import { placeOrder, placeOrderStripe, allOrders, updateStatus, userOrders, verifyStripe, cancelOrder, getOrderById } from "../controllers/orderController.js"
 import adminAuth from "../middleware/adminAuth.js"
 import authUser from "../middleware/auth.js"
 const orderRouter = express.Router()
@@ -15,6 +15,8 @@ orderRouter.post('/stripe', authUser, placeOrderStripe)
 
 // User features
 orderRouter.post('/userorders', authUser, userOrders)
+orderRouter.post('/cancel', authUser, cancelOrder)
+orderRouter.post('/detail', authUser, getOrderById)
 
 // verify payment
 orderRouter.post('/verifyStripe', authUser, verifyStripe)

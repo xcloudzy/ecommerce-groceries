@@ -10,8 +10,8 @@ const connectDB = async () =>{
     try {
         let uri = process.env.MONGODB_URI;
         try {
-            await mongoose.connect(`${uri}/miniproject`);
-            console.log("Connected to local MongoDB");
+            await mongoose.connect(uri);
+            console.log("Connected to MongoDB");
         } catch (localError) {
             console.log("Local MongoDB connection failed, falling back to In-Memory DB...");
             const mongoServer = await MongoMemoryServer.create();

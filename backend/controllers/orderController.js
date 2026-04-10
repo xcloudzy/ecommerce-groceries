@@ -124,6 +124,41 @@ const updateStatus = async (req, res) => {
   }
 };
 
+// Cancel order (only allowed before shipping)
+const cancelOrder = async (req, res) => {
+  try {
+    const { orderId, userId } = req.body;
+    const order = await orderModel.findById(orderId);
+    if (!order) return res.json({ success: false, message: "Order not found" });
+    if (order.userId !== userId) return res.json({ success: false, message: "Unauthorized" });
+
+    const cancellable = ["Order Placed", "Packing"];
+    if (!cancellable.includes(order.status)) {
+      return res.json({ success: false, message: `Cannot cancel order that is already "${order.status}"` });
+    }
+
+    await orderModel.findByIdAndUpdate(orderId, { status: "Cancelled" });
+    res.json({ success: true, message: "Order cancelled successfully" });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: error.message });
+  }
+};
+
+// Get single order by ID (for detail page)
+const getOrderById = async (req, res) => {
+  try {
+    const { orderId, userId } = req.body;
+    const order = await orderModel.findById(orderId);
+    if (!order) return res.json({ success: false, message: "Order not found" });
+    if (order.userId !== userId) return res.json({ success: false, message: "Unauthorized" });
+    res.json({ success: true, order });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: error.message });
+  }
+};
+
 export {
   placeOrder,
   placeOrderStripe,
@@ -131,4 +166,6 @@ export {
   updateStatus,
   userOrders,
   verifyStripe,
+  cancelOrder,
+  getOrderById,
 };

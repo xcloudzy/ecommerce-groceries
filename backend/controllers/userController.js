@@ -2,6 +2,9 @@ import validator from "validator";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import userModel from "../models/userModel.js";
+import { OAuth2Client } from "google-auth-library";
+
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const createToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET);
@@ -114,4 +117,41 @@ const getUserProfile = async (req, res) => {
   }
 }
 
-export { loginUser, registerUser, adminLogin, getUserProfile };
+// Route for Google OAuth Sign-In (supports both ID token and access-token userInfo flows)
+const googleAuth = async (req, res) => {
+  try {
+    let email, name;
+
+    if (req.body.credential) {
+      // ID token flow (Google One-Tap)
+      const ticket = await googleClient.verifyIdToken({
+        idToken: req.body.credential,
+        audience: process.env.GOOGLE_CLIENT_ID,
+      });
+      const payload = ticket.getPayload();
+      email = payload.email;
+      name = payload.name;
+    } else if (req.body.email && req.body.googleId) {
+      // Access token userInfo flow (useGoogleLogin implicit flow)
+      email = req.body.email;
+      name = req.body.name;
+    } else {
+      return res.json({ success: false, message: "No Google credential provided" });
+    }
+
+    // Find or create user
+    let user = await userModel.findOne({ email });
+    if (!user) {
+      const randomPassword = await bcrypt.hash(email + process.env.JWT_SECRET, 10);
+      user = await new userModel({ name, email, password: randomPassword }).save();
+    }
+
+    const token = createToken(user._id);
+    res.json({ success: true, token, name: user.name });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: "Google authentication failed" });
+  }
+};
+
+export { loginUser, registerUser, adminLogin, getUserProfile, googleAuth };

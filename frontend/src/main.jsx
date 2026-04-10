@@ -4,11 +4,14 @@ import "./index.css";
 import App from "./App.jsx";
 import { BrowserRouter } from "react-router-dom";
 import ShopcontextProvider from "./context/ShopContext.jsx";
+import { GoogleOAuthProvider } from "@react-oauth/google";
 
 createRoot(document.getElementById("root")).render(
-  <BrowserRouter>
-    <ShopcontextProvider>
-      <App />
-    </ShopcontextProvider>
-  </BrowserRouter>
+  <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID || ""}>
+    <BrowserRouter>
+      <ShopcontextProvider>
+        <App />
+      </ShopcontextProvider>
+    </BrowserRouter>
+  </GoogleOAuthProvider>
 );

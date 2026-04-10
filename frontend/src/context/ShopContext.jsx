@@ -132,10 +132,24 @@ const ShopContextProvider = (props) => {
     getProductsData();
   }, []);
 
+  // Validate stored token on app startup — clears stale tokens (e.g. after DB switch)
   useEffect(() => {
-    if (!token && localStorage.getItem("token")) {
-      setToken(localStorage.getItem("token"));
-      getUserCart(localStorage.getItem("token"));
+    const storedToken = localStorage.getItem("token");
+    if (!token && storedToken) {
+      // Verify the token is still valid against the backend
+      axios.post(backendUrl + "/api/user/profile", {}, { headers: { token: storedToken } })
+        .then(res => {
+          if (res.data.success) {
+            setToken(storedToken);
+            getUserCart(storedToken);
+          } else {
+            // Token is stale (user not found in new DB) — clear silently
+            localStorage.removeItem("token");
+          }
+        })
+        .catch(() => {
+          localStorage.removeItem("token");
+        });
     }
   }, []);
 

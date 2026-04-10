@@ -41,3 +41,66 @@ a.active hr {
     color: white;
   }
 }
+
+/* ── Modern Toast Notifications ─────────────────────────────── */
+.Toastify__toast-container--top-center {
+  top: 80px !important;
+  width: auto !important;
+  max-width: 420px;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  padding: 0 !important;
+}
+
+.fresh-toast {
+  background: #18181b !important;
+  color: #f4f4f5 !important;
+  border-radius: 14px !important;
+  padding: 14px 20px !important;
+  margin-bottom: 10px !important;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.22), 0 2px 8px rgba(0,0,0,0.12) !important;
+  font-family: 'Outfit', sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  min-width: 260px !important;
+  max-width: 420px !important;
+  border: 1px solid rgba(255,255,255,0.08) !important;
+  border-left: 4px solid #71717a !important;
+}
+
+/* Type-specific accent colours */
+.Toastify__toast--success.fresh-toast { border-left-color: #10b981 !important; }
+.Toastify__toast--error.fresh-toast   { border-left-color: #ef4444 !important; }
+.Toastify__toast--warning.fresh-toast { border-left-color: #f59e0b !important; }
+.Toastify__toast--info.fresh-toast    { border-left-color: #3b82f6 !important; }
+
+.fresh-toast-body {
+  padding: 0 !important;
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  color: #f4f4f5 !important;
+  line-height: 1.4 !important;
+}
+
+/* Toast type icons */
+.Toastify__toast--success .fresh-toast-body::before { content: '✓'; color: #10b981; font-weight: 900; font-size: 16px; }
+.Toastify__toast--error   .fresh-toast-body::before { content: '✕'; color: #ef4444; font-weight: 900; font-size: 16px; }
+.Toastify__toast--warning .fresh-toast-body::before { content: '⚠'; color: #f59e0b; font-size: 16px; }
+.Toastify__toast--info    .fresh-toast-body::before { content: 'ℹ'; color: #3b82f6; font-size: 16px; }
+
+/* Slide-down entry animation */
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Hide the default progress bar icon container */
+.Toastify__toast-icon { display: none !important; }
