@@ -1,0 +1,59 @@
+# ──────────────────────────────────────────────
+# Dependencies
+# ──────────────────────────────────────────────
+node_modules/
+.pnp
+.pnp.js
+
+# ──────────────────────────────────────────────
+# Environment variables  ← NEVER commit these
+# ──────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ──────────────────────────────────────────────
+# Build outputs
+# ──────────────────────────────────────────────
+dist/
+dist-ssr/
+build/
+admin/dist/
+frontend/dist/
+
+# ──────────────────────────────────────────────
+# Logs
+# ──────────────────────────────────────────────
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ──────────────────────────────────────────────
+# OS / Editor junk
+# ──────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# ──────────────────────────────────────────────
+# Vite / local dev
+# ──────────────────────────────────────────────
+*.local
+.cache/
+
+# ──────────────────────────────────────────────
+# MongoDB in-memory binary cache
+# (downloaded at runtime by mongodb-memory-server)
+# ──────────────────────────────────────────────
+.mongo/
+/backend/.cache-mongodb-memory-server/
