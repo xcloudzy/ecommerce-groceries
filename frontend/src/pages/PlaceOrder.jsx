@@ -16,6 +16,16 @@ const PlaceOrder = () => {
   const [editingAddress, setEditingAddress] = useState(null);
   const [showAddressModal, setShowAddressModal] = useState(false);
 
+  // Coupon state
+  const [couponCode, setCouponCode] = useState('');
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+
+  // Serviceability state
+  const [zoneInfo, setZoneInfo] = useState(null);       // { deliveryFee, etaMinutes, city }
+  const [zoneError, setZoneError] = useState('');
+  const [zoneChecking, setZoneChecking] = useState(false);
+
   const [formData, setFormData] = useState({
     firstName: "", lastName: "",
     street: "", city: "", state: "", zipcode: "", country: "", phone: "", email: "",
@@ -54,16 +64,64 @@ const PlaceOrder = () => {
       zipcode: addr.zipcode, country: addr.country, phone: addr.phone }));
   };
 
-  // Called when AddressModal saves — refresh saved addresses list
   const onAddressSaved = (updatedAddresses) => {
     setSavedAddresses(updatedAddresses);
-    // Re-select the edited address if it was selected
     const edited = updatedAddresses.find(a => a._id === editingAddress?._id);
     if (edited) selectSavedAddress(edited);
   };
 
+  // Check serviceability whenever zipcode changes
+  const checkZone = async (zipcode) => {
+    if (!zipcode || zipcode.length < 4) { setZoneInfo(null); setZoneError(''); return; }
+    setZoneChecking(true);
+    try {
+      const res = await axios.post(backendUrl + '/api/zone/check', { pincode: zipcode });
+      if (res.data.success) {
+        setZoneInfo(res.data.zone);
+        setZoneError('');
+      } else {
+        setZoneInfo(null);
+        setZoneError(res.data.message || 'We do not deliver to this pincode yet.');
+      }
+    } catch { setZoneInfo(null); setZoneError('Could not check serviceability.'); }
+    setZoneChecking(false);
+  };
+
+  // Re-check when formData.zipcode changes
+  useEffect(() => {
+    const t = setTimeout(() => checkZone(formData.zipcode), 500);
+    return () => clearTimeout(t);
+  }, [formData.zipcode]);
+
+  const applyCoupon = async () => {
+    if (!couponCode.trim()) return;
+    setCouponLoading(true);
+    try {
+      const res = await axios.post(backendUrl + '/api/coupon/validate',
+        { code: couponCode, orderAmount: getCartAmount() },
+        { headers: { token } }
+      );
+      if (res.data.success) {
+        setAppliedCoupon({ code: couponCode.toUpperCase(), discount: res.data.discount, description: res.data.coupon.description });
+        toast.success(`Coupon applied! You save ₹${res.data.discount} 🎉`);
+      } else {
+        toast.error(res.data.message);
+      }
+    } catch { toast.error('Failed to validate coupon'); }
+    setCouponLoading(false);
+  };
+
+  const removeCoupon = () => { setAppliedCoupon(null); setCouponCode(''); };
+
+  const finalAmount = getCartAmount() + delivery_fee - (appliedCoupon?.discount || 0);
+
   const onSubmit = async (e) => {
     e.preventDefault();
+    // Block if pincode is not serviceable
+    if (formData.zipcode && zoneError) {
+      toast.error(zoneError);
+      return;
+    }
     setLoading(true);
     try {
       const orderItems = [];
@@ -75,7 +133,13 @@ const PlaceOrder = () => {
           }
         }
       }
-      const orderData = { address: formData, items: orderItems, amount: getCartAmount() + delivery_fee };
+      const orderData = {
+        address: formData,
+        items: orderItems,
+        amount: Math.max(0, finalAmount),
+        couponCode: appliedCoupon?.code || null,
+        discount: appliedCoupon?.discount || 0,
+      };
 
       if (method === "cod") {
         const res = await axios.post(backendUrl + "/api/order/place", orderData, { headers: { token } });
@@ -263,13 +327,28 @@ const PlaceOrder = () => {
               </div>
             </div>
 
+            {/* ── Serviceability Banner ── */}
+            {formData.zipcode && (
+              <div className={`mt-4 rounded-xl px-4 py-3 text-sm font-medium flex items-center gap-2 ${
+                zoneChecking ? 'bg-gray-50 text-gray-500 border border-gray-200' :
+                zoneError    ? 'bg-red-50 text-red-600 border border-red-200' :
+                zoneInfo     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : ''
+              }`}>
+                {zoneChecking && <div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin flex-shrink-0" />}
+                {!zoneChecking && zoneError && <span>❌</span>}
+                {!zoneChecking && zoneInfo && <span>✅</span>}
+                {zoneChecking ? 'Checking delivery availability…' :
+                 zoneError    ? zoneError :
+                 zoneInfo     ? `Delivery available to ${zoneInfo.city || formData.zipcode} · ₹${zoneInfo.deliveryFee} fee · ~${zoneInfo.etaMinutes} min` : ''}
+              </div>
+            )}
+
             {/* ── Payment Method ── */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mt-6">
               <h2 className="font-bold text-gray-800 text-lg mb-5 flex items-center gap-2">
                 <span className="w-7 h-7 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-sm font-extrabold">2</span>
                 Payment Method
-              </h2>
-              <div className="flex flex-col sm:flex-row gap-3">
+              </h2>              <div className="flex flex-col sm:flex-row gap-3">
                 {paymentMethods.map(pm => (
                   <button
                     key={pm.id}
@@ -298,7 +377,39 @@ const PlaceOrder = () => {
           {/* ── Right: Summary & Place Order ── */}
           <div className="w-full lg:w-[360px] flex-shrink-0">
             <div className="sticky top-24">
-              <CartTotal />
+              <CartTotal discount={appliedCoupon?.discount || 0} />
+
+              {/* Coupon Code */}
+              <div className="mt-4 bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+                <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">🏷️ Coupon Code</p>
+                {appliedCoupon ? (
+                  <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3">
+                    <div>
+                      <p className="font-mono font-bold text-emerald-700 text-sm">{appliedCoupon.code}</p>
+                      <p className="text-xs text-emerald-600 mt-0.5">You save ₹{appliedCoupon.discount}</p>
+                    </div>
+                    <button onClick={removeCoupon} className="text-red-400 hover:text-red-600 text-xs font-bold">Remove</button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <input
+                      value={couponCode}
+                      onChange={e => setCouponCode(e.target.value.toUpperCase())}
+                      onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), applyCoupon())}
+                      placeholder="Enter coupon code"
+                      className="flex-1 border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-gray-50 placeholder-gray-400 font-mono uppercase"
+                    />
+                    <button
+                      type="button"
+                      onClick={applyCoupon}
+                      disabled={couponLoading || !couponCode.trim()}
+                      className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl transition disabled:opacity-50 flex items-center gap-1"
+                    >
+                      {couponLoading ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : 'Apply'}
+                    </button>
+                  </div>
+                )}
+              </div>
 
               <button
                 type="submit"

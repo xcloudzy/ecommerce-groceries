@@ -62,3 +62,16 @@ const getUserCart = async (req, res) => {
 };
 
 export { addToCart, updateCart, getUserCart };
+
+// Sync full cart (used for guest cart merge on login)
+export const syncCart = async (req, res) => {
+  try {
+    const { userId, cartData } = req.body;
+    if (!cartData || typeof cartData !== 'object') return res.json({ success: false, message: 'Invalid cart data' });
+    await userModel.findByIdAndUpdate(userId, { cartData });
+    res.json({ success: true, message: 'Cart synced' });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: error.message });
+  }
+};

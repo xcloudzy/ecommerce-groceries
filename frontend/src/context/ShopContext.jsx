@@ -129,6 +129,37 @@ const ShopContextProvider = (props) => {
     }
   };
 
+  // Merge local guest cart into backend cart after login
+  const mergeGuestCart = async (newToken, localCart) => {
+    if (!localCart || Object.keys(localCart).length === 0) {
+      getUserCart(newToken);
+      return;
+    }
+    try {
+      // Fetch existing backend cart
+      const res = await axios.post(backendUrl + "/api/cart/get", {}, { headers: { token: newToken } });
+      const backendCart = res.data.success ? (res.data.cartData || {}) : {};
+
+      // Merge: combine quantities, local wins on new items
+      const merged = structuredClone(backendCart);
+      for (const itemId in localCart) {
+        for (const size in localCart[itemId]) {
+          const qty = localCart[itemId][size];
+          if (qty <= 0) continue;
+          if (!merged[itemId]) merged[itemId] = {};
+          merged[itemId][size] = (merged[itemId][size] || 0) + qty;
+        }
+      }
+
+      // Push merged cart to backend
+      await axios.post(backendUrl + "/api/cart/sync", { cartData: merged }, { headers: { token: newToken } });
+      setCartItems(merged);
+    } catch {
+      // Fallback: just load backend cart
+      getUserCart(newToken);
+    }
+  };
+
   useEffect(() => {
     getProductsData();
   }, []);
@@ -137,14 +168,12 @@ const ShopContextProvider = (props) => {
   useEffect(() => {
     const storedToken = localStorage.getItem("token");
     if (!token && storedToken) {
-      // Verify the token is still valid against the backend
       axios.post(backendUrl + "/api/user/profile", {}, { headers: { token: storedToken } })
         .then(res => {
           if (res.data.success) {
             setToken(storedToken);
             getUserCart(storedToken);
           } else {
-            // Token is stale (user not found in new DB) — clear silently
             localStorage.removeItem("token");
           }
         })
@@ -174,6 +203,7 @@ const ShopContextProvider = (props) => {
     setCartItems,
     deliveryAddress,
     setDeliveryAddress,
+    mergeGuestCart,
   };
 
   return (

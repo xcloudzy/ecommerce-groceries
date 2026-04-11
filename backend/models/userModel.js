@@ -22,6 +22,8 @@ const userSchema = new mongoose.Schema({
     cartData:  { type: Object, default: {} },
     address:   { type: Object, default: {} },   // legacy single address
     addresses: { type: [addressSchema], default: [] },
+    isBanned:  { type: Boolean, default: false },
+    lastLoginAt: { type: Date, default: null },
 }, { minimize: false });
 
 const userModel = mongoose.models.user || mongoose.model('user', userSchema);

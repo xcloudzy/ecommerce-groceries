@@ -121,6 +121,13 @@ const Product = () => {
             <span className="bg-blue-50 text-blue-700 text-xs font-semibold px-2.5 py-1 rounded-md border border-blue-100 flex items-center gap-1">
               🥬 100% Fresh
             </span>
+            {productData.stock !== undefined && (
+              productData.stock === 0
+                ? <span className="bg-red-50 text-red-600 text-xs font-semibold px-2.5 py-1 rounded-md border border-red-100">❌ Out of Stock</span>
+                : productData.stock <= (productData.lowStockThreshold || 10)
+                ? <span className="bg-amber-50 text-amber-700 text-xs font-semibold px-2.5 py-1 rounded-md border border-amber-100">⚠️ Only {productData.stock} left</span>
+                : <span className="bg-emerald-50 text-emerald-700 text-xs font-semibold px-2.5 py-1 rounded-md border border-emerald-100">✅ In Stock</span>
+            )}
           </div>
           
           <p className="mt-6 text-4xl font-extrabold text-gray-900 tracking-tight">
@@ -154,17 +161,19 @@ const Product = () => {
 
           <div className="flex flex-col sm:flex-row gap-4 mt-8">
             <button 
-              onClick={() => addToCart(productData._id, size)} 
-              className="flex-1 bg-white border-2 border-emerald-500 text-emerald-600 hover:bg-emerald-50 hover:shadow-md font-bold text-sm px-8 py-4 transition-all rounded-xl flex items-center justify-center gap-2"
+              onClick={() => addToCart(productData._id, size)}
+              disabled={productData.stock === 0}
+              className="flex-1 bg-white border-2 border-emerald-500 text-emerald-600 hover:bg-emerald-50 hover:shadow-md font-bold text-sm px-8 py-4 transition-all rounded-xl flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-400"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
               </svg>
-              Add to Cart
+              {productData.stock === 0 ? 'Out of Stock' : 'Add to Cart'}
             </button>
             <button 
-              onClick={() => { addToCart(productData._id, size); navigate('/place-order'); }} 
-              className="flex-1 bg-emerald-600 text-white hover:bg-emerald-700 shadow-md hover:shadow-lg font-bold text-sm px-8 py-4 transition-all rounded-xl flex items-center justify-center gap-2"
+              onClick={() => { addToCart(productData._id, size); navigate('/place-order'); }}
+              disabled={productData.stock === 0}
+              className="flex-1 bg-emerald-600 text-white hover:bg-emerald-700 shadow-md hover:shadow-lg font-bold text-sm px-8 py-4 transition-all rounded-xl flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-gray-400"
             >
               Buy Now
             </button>

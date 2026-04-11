@@ -24,6 +24,7 @@ const loginUser = async (req, res) => {
     const isMatch = await bcrypt.compare(password, user.password);
 
     if (isMatch) {
+      await userModel.findByIdAndUpdate(user._id, { lastLoginAt: new Date() });
       const token = createToken(user._id);
       res.json({ success: true, token });
     } else {
@@ -145,7 +146,7 @@ const googleAuth = async (req, res) => {
       const randomPassword = await bcrypt.hash(email + process.env.JWT_SECRET, 10);
       user = await new userModel({ name, email, password: randomPassword }).save();
     }
-
+    await userModel.findByIdAndUpdate(user._id, { lastLoginAt: new Date() });
     const token = createToken(user._id);
     res.json({ success: true, token, name: user.name });
   } catch (error) {
@@ -231,3 +232,49 @@ const setDefaultAddress = async (req, res) => {
 
 export { loginUser, registerUser, adminLogin, getUserProfile, googleAuth, addAddress, updateAddress, deleteAddress, setDefaultAddress };
 
+
+// ─── Forgot Password ──────────────────────────────────────────
+// In-memory token store (use Redis/DB in production)
+const resetTokens = new Map(); // token -> { userId, expires }
+
+export const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+    // Don't reveal if email exists — always return success
+    const user = await userModel.findOne({ email });
+    if (user) {
+      const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET + '_reset', { expiresIn: '15m' });
+      resetTokens.set(token, { userId: user._id.toString(), expires: Date.now() + 15 * 60 * 1000 });
+      // In production: send email with reset link. For now, return token in response for dev.
+      console.log(`[DEV] Password reset token for ${email}: ${token}`);
+      return res.json({ success: true, message: 'If that email exists, a reset link has been sent.', devToken: process.env.NODE_ENV !== 'production' ? token : undefined });
+    }
+    res.json({ success: true, message: 'If that email exists, a reset link has been sent.' });
+  } catch (error) {
+    res.json({ success: false, message: error.message });
+  }
+};
+
+export const resetPassword = async (req, res) => {
+  try {
+    const { token, password } = req.body;
+    if (!token || !password) return res.json({ success: false, message: 'Token and password required' });
+    if (password.length < 8) return res.json({ success: false, message: 'Password must be at least 8 characters' });
+
+    const entry = resetTokens.get(token);
+    if (!entry || entry.expires < Date.now()) return res.json({ success: false, message: 'Reset link is invalid or expired' });
+
+    // Verify JWT
+    let decoded;
+    try { decoded = jwt.verify(token, process.env.JWT_SECRET + '_reset'); } catch { return res.json({ success: false, message: 'Invalid reset token' }); }
+
+    const salt = await bcrypt.genSalt(10);
+    const hashed = await bcrypt.hash(password, salt);
+    await userModel.findByIdAndUpdate(decoded.id, { password: hashed });
+    resetTokens.delete(token);
+
+    res.json({ success: true, message: 'Password reset successfully. Please log in.' });
+  } catch (error) {
+    res.json({ success: false, message: error.message });
+  }
+};

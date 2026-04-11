@@ -1,26 +1,30 @@
-import React from 'react'
-import { assets } from '../assets/assets'
+import React from 'react';
 
 const OurPolicy = () => {
   return (
-    <div className='flex flex-col sm:flex-row justify-around gap-12 sm:gap-2 text-center py-20 text-xs sm:text-sm md:text-base text-gray-700'>
-        <div className="">
-            <img src={assets.exchange_icon}className='w-12 m-auto mb-5' alt="" />
-            <p className="font-semibold">EASY EXCHANGE POLICY</p>
-            <p className='text-gray-400'>No Offers hassle free exchange policy</p>
-        </div>
-        <div className="">
-            <img src={assets.quality_icon}className='w-12 m-auto mb-5' alt="" />
-            <p className="font-semibold">7 DAYS RETURN POLICY</p>
-            <p className='text-gray-400'>We provide 7 days return policy</p>
-        </div>
-        <div className="">
-            <img src={assets.support_img}className='w-12 m-auto mb-5' alt="" />
-            <p className="font-semibold">BEST CUSTOMER SUPPORT</p>
-            <p className='text-gray-400'>We provide 24/7 customer support</p>
-        </div>
+    <div className="flex flex-col sm:flex-row justify-around gap-8 text-center py-16 text-sm text-gray-700">
+      <div>
+        <div className="text-4xl mb-3">⚡</div>
+        <p className="font-bold text-base">10-Minute Delivery</p>
+        <p className="text-gray-400 mt-1 text-xs">Fresh groceries at your door in minutes</p>
+      </div>
+      <div>
+        <div className="text-4xl mb-3">🥬</div>
+        <p className="font-bold text-base">100% Fresh & Organic</p>
+        <p className="text-gray-400 mt-1 text-xs">Sourced directly from trusted local farms</p>
+      </div>
+      <div>
+        <div className="text-4xl mb-3">↩️</div>
+        <p className="font-bold text-base">Easy 7-Day Returns</p>
+        <p className="text-gray-400 mt-1 text-xs">Not satisfied? We'll make it right</p>
+      </div>
+      <div>
+        <div className="text-4xl mb-3">🎧</div>
+        <p className="font-bold text-base">24/7 Support</p>
+        <p className="text-gray-400 mt-1 text-xs">We're always here to help you</p>
+      </div>
     </div>
-  )
-}
+  );
+};
 
-export default OurPolicy
+export default OurPolicy;
