@@ -65,10 +65,17 @@ const Inventory = ({ token }) => {
     setSaving(true);
     try {
       const res = await axios.post(backendUrl + '/api/admin/inventory/adjust', {
-        productId: adjustModal._id, adjustment: Number(adjustment), reason
+        productId: adjustModal.productId,
+        variantId: adjustModal.variantId || null,
+        adjustment: Number(adjustment),
+        reason
       }, { headers: { token } });
       if (res.data.success) {
-        setProducts(prev => prev.map(p => p._id === adjustModal._id ? { ...p, stock: res.data.stock } : p));
+        setProducts(prev => prev.map(p =>
+          p.productId === adjustModal.productId && p.variantId === adjustModal.variantId
+            ? { ...p, stock: res.data.stock }
+            : p
+        ));
         toast.success(`Stock updated to ${res.data.stock}`);
         setAdjustModal(null); setAdjustment(''); setReason('');
       } else toast.error(res.data.message);
@@ -192,11 +199,14 @@ const Inventory = ({ token }) => {
                   const isOut = p.stock === 0;
                   const isLow = !isOut && p.stock <= p.lowStockThreshold;
                   return (
-                    <tr key={p._id} className="hover:bg-gray-800/50 transition-colors">
+                    <tr key={`${p.productId}-${p.variantId}`} className="hover:bg-gray-800/50 transition-colors">
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
-                          <img src={p.image?.[0]} className="w-9 h-9 rounded-lg object-cover flex-shrink-0" alt="" />
-                          <p className="text-white font-medium text-sm truncate max-w-[160px]">{p.name}</p>
+                          <img src={p.productImage} className="w-9 h-9 rounded-lg object-cover flex-shrink-0" alt="" />
+                          <div>
+                            <p className="text-white font-medium text-sm truncate max-w-[140px]">{p.productName}</p>
+                            <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">{p.label}</span>
+                          </div>
                         </div>
                       </td>
                       <td className="px-5 py-3.5 text-gray-500 text-xs font-mono">{p.sku || '—'}</td>
@@ -241,9 +251,10 @@ const Inventory = ({ token }) => {
               <button onClick={() => setAdjustModal(null)} className="text-gray-500 hover:text-gray-300 text-xl">×</button>
             </div>
             <div className="flex items-center gap-3 mb-4 bg-gray-800 rounded-xl p-3">
-              <img src={adjustModal.image?.[0]} className="w-10 h-10 rounded-lg object-cover" alt="" />
+              <img src={adjustModal.productImage} className="w-10 h-10 rounded-lg object-cover" alt="" />
               <div>
-                <p className="text-white text-sm font-semibold">{adjustModal.name}</p>
+                <p className="text-white text-sm font-semibold">{adjustModal.productName}</p>
+                <p className="text-emerald-400 text-xs font-bold">{adjustModal.label}</p>
                 <p className="text-gray-500 text-xs">Current stock: <span className="text-white font-bold">{adjustModal.stock}</span></p>
               </div>
             </div>

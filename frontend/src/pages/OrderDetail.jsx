@@ -41,16 +41,17 @@ const etaText = (status, date) => {
 
 const OrderDetail = () => {
   const { orderId } = useParams();
-  const { backendUrl, token, navigate, currency } = useContext(ShopContext);
+  const { backendUrl, token, navigate, currency, tokenReady } = useContext(ShopContext);
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
   useEffect(() => {
+    if (!tokenReady) return; // wait for startup token check
     if (!token) { navigate("/login"); return; }
     fetchOrder();
-  }, [token, orderId]);
+  }, [token, tokenReady, orderId]);
 
   const fetchOrder = async () => {
     setLoading(true);

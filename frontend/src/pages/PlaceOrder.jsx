@@ -125,12 +125,27 @@ const PlaceOrder = () => {
     setLoading(true);
     try {
       const orderItems = [];
-      for (const id in cartItems) {
-        for (const size in cartItems[id]) {
-          if (cartItems[id][size] > 0) {
-            const info = structuredClone(products.find(p => p._id === id));
-            if (info) { info.size = size; info.quantity = cartItems[id][size]; orderItems.push(info); }
-          }
+      for (const productId in cartItems) {
+        const product = products.find(p => p._id === productId);
+        if (!product) continue;
+        for (const variantId in cartItems[productId]) {
+          const qty = cartItems[productId][variantId];
+          if (qty <= 0) continue;
+          const variant = product.variants?.find(v => v._id?.toString() === variantId || v._id === variantId);
+          const price = variant?.price ?? product.price ?? 0;
+          orderItems.push({
+            productId,
+            variantId,
+            variantLabel: variant?.label ?? variantId,
+            variantSku: variant?.sku ?? '',
+            name: product.name,
+            image: product.image,
+            price,
+            quantity: qty,
+            // Legacy fields for display in order history
+            _id: productId,
+            size: variant?.label ?? variantId,
+          });
         }
       }
       const orderData = {

@@ -1,6 +1,7 @@
 import React, { useContext, useState } from 'react'
 import { ShopContext } from '../context/ShopContext'
 import { Link } from 'react-router-dom'
+import { toast } from 'react-toastify'
 
 // Deterministic fake popularity from product name (consistent per product)
 const getPopularity = (name = '') => {
@@ -35,11 +36,24 @@ const ProductItem = ({ id, image, name, price, bestseller }) => {
   const [liked, setLiked] = useState(false);
   const { rating, reviews, likes } = getPopularity(name);
 
+  // Get actual price from cheapest active variant
+  // stock null/undefined = legacy product = treat as in-stock
+  const product = products.find(p => p._id === id);
+  const allVariants = product?.variants || [];
+  const activeVariants = allVariants.filter(v => v.isActive !== false && (v.stock == null || v.stock > 0));
+  const isCompletelyOutOfStock = allVariants.length > 0 && activeVariants.length === 0;
+  const displayPrice = activeVariants.length > 0
+    ? Math.min(...activeVariants.map(v => v.price))
+    : (allVariants[0]?.price ?? price);
+  const hasMultiplePrices = activeVariants.length > 1 && new Set(activeVariants.map(v => v.price)).size > 1;
+
   const handleAddToCart = (e) => {
     e.preventDefault();
     const product = products.find(p => p._id === id);
-    const defaultSize = product?.sizes?.length > 0 ? product.sizes[0] : '1 Unit';
-    addToCart(id, defaultSize);
+    // Use first active variant's ID (null stock = legacy = in-stock)
+    const defaultVariant = product?.variants?.find(v => v.isActive !== false && (v.stock == null || v.stock > 0)) || product?.variants?.[0];
+    if (!defaultVariant) { toast.error('No variants available'); return; }
+    addToCart(id, defaultVariant._id.toString());
   };
 
   const handleBuyNow = (e) => {
@@ -64,8 +78,15 @@ const ProductItem = ({ id, image, name, price, bestseller }) => {
             alt={name}
           />
 
+          {/* Out of stock overlay */}
+          {isCompletelyOutOfStock && (
+            <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+              <span className="bg-white/90 text-gray-700 text-xs font-bold px-3 py-1.5 rounded-full shadow">Out of Stock</span>
+            </div>
+          )}
+
           {/* Bestseller badge */}
-          {bestseller && (
+          {bestseller && !isCompletelyOutOfStock && (
             <div className="absolute top-2.5 left-2.5 flex items-center gap-1 bg-gradient-to-r from-orange-500 to-amber-400 text-white text-[10px] font-bold px-2 py-1 rounded-full shadow-md">
               🔥 Popular
             </div>
@@ -103,23 +124,27 @@ const ProductItem = ({ id, image, name, price, bestseller }) => {
         </div>
 
         {/* Price */}
-        <p className="text-base font-bold text-emerald-600 mt-2">{currency}{price}</p>
+        <p className="text-base font-bold text-emerald-600 mt-2">
+          {hasMultiplePrices ? `From ${currency}${displayPrice}` : `${currency}${displayPrice}`}
+        </p>
       </Link>
 
       {/* Buttons */}
       <div className="px-3 pb-3 mt-auto flex flex-col gap-1.5">
         <button
           onClick={handleAddToCart}
-          className="w-full bg-emerald-50 text-emerald-700 font-bold py-2 rounded-xl hover:bg-emerald-100 transition-colors text-xs border border-emerald-200 flex items-center justify-center gap-1.5"
+          disabled={isCompletelyOutOfStock}
+          className="w-full bg-emerald-50 text-emerald-700 font-bold py-2 rounded-xl hover:bg-emerald-100 transition-colors text-xs border border-emerald-200 flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 disabled:border-gray-200"
         >
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
           </svg>
-          Add to Cart
+          {isCompletelyOutOfStock ? 'Out of Stock' : 'Add to Cart'}
         </button>
         <button
           onClick={handleBuyNow}
-          className="w-full bg-emerald-600 text-white font-bold py-2 rounded-xl hover:bg-emerald-700 transition-colors shadow-sm text-xs"
+          disabled={isCompletelyOutOfStock}
+          className="w-full bg-emerald-600 text-white font-bold py-2 rounded-xl hover:bg-emerald-700 transition-colors shadow-sm text-xs disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-gray-400"
         >
           Buy Now
         </button>

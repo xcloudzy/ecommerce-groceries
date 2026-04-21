@@ -41,7 +41,15 @@ export default function List({ token, isSuperAdmin }) {
 
   const exportCSV = () => {
     if (!products.length) return;
-    const rows = [['Name','Category','Price','Stock','Status'], ...products.map(p => [p.name, p.category, p.price, p.stock, p.isActive ? 'Active' : 'Inactive'])];
+    const rows = [
+      ['Name','Category','Brand','Variants','Min Price','Total Stock','Status'],
+      ...products.map(p => {
+        const firstV = p.variants?.[0];
+        const minPrice = p.variants?.length > 0 ? Math.min(...p.variants.map(v => v.price)) : (p.price ?? '');
+        const totalStock = p.variants?.length > 0 ? p.variants.reduce((s, v) => s + (v.stock || 0), 0) : (p.stock ?? '');
+        return [p.name, p.category, p.brand || '', p.variants?.length || 1, minPrice, totalStock, p.isActive ? 'Active' : 'Inactive'];
+      })
+    ];
     const csv = rows.map(r => r.join(',')).join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' }));
     a.download = `products-${new Date().toISOString().split('T')[0]}.csv`; a.click();
@@ -86,16 +94,36 @@ export default function List({ token, isSuperAdmin }) {
               <div className="p-3 space-y-2">
                 <p className="text-white text-xs font-semibold truncate">{product.name}</p>
                 <p className="text-slate-500 text-[10px]">{product.category}</p>
-                <div className="flex items-center justify-between">
-                  <p className="text-emerald-400 font-bold text-sm">{currency}{product.price}</p>
-                  <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
-                    product.stock === 0 ? 'bg-red-500/20 text-red-400' :
-                    product.stock <= 10 ? 'bg-amber-500/20 text-amber-400' :
-                    'bg-emerald-500/20 text-emerald-400'
-                  }`}>
-                    {product.stock === 0 ? 'Out' : `${product.stock}`}
-                  </span>
-                </div>
+                {/* Price and stock from variants (new) or legacy flat fields */}
+                {(() => {
+                  const firstVariant = product.variants?.[0];
+                  const displayPrice = firstVariant?.price ?? product.price;
+                  const totalStock = product.variants?.length > 0
+                    ? product.variants.reduce((sum, v) => sum + (v.stock || 0), 0)
+                    : (product.stock ?? null);
+                  const variantCount = product.variants?.length || 0;
+                  return (
+                    <>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-emerald-400 font-bold text-sm">
+                            {displayPrice != null ? `${currency}${displayPrice}` : '—'}
+                          </p>
+                          {variantCount > 1 && (
+                            <p className="text-slate-600 text-[9px]">{variantCount} variants</p>
+                          )}
+                        </div>
+                        <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                          totalStock === 0 ? 'bg-red-500/20 text-red-400' :
+                          totalStock != null && totalStock <= 10 ? 'bg-amber-500/20 text-amber-400' :
+                          'bg-emerald-500/20 text-emerald-400'
+                        }`}>
+                          {totalStock === 0 ? 'Out' : totalStock != null ? `${totalStock}` : 'In Stock'}
+                        </span>
+                      </div>
+                    </>
+                  );
+                })()}
                 <div className="flex gap-1.5 pt-1">
                   <button onClick={() => navigate(`/products/edit/${product._id}`)}
                     className="flex-1 text-[10px] font-semibold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 py-1.5 rounded-lg transition-colors">

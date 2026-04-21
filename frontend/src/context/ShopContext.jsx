@@ -11,38 +11,30 @@ const ShopContextProvider = (props) => {
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
   const [search, setSearch] = useState("");
   const [showSearch, setShowSearch] = useState(false);
+  // cartItems: { [productId]: { [variantId]: quantity } }
   const [cartItems, setCartItems] = useState({});
   const [products, setProducts] = useState([]);
   const [token, setToken] = useState("");
-  const [deliveryAddress, setDeliveryAddress] = useState(null); // { label, street, city, ... }
+  const [tokenReady, setTokenReady] = useState(false); // true once startup validation is done
+  const [deliveryAddress, setDeliveryAddress] = useState(null);
   const navigate = useNavigate();
 
-  const addToCart = async (itemId, size) => {
-    if (!size) {
-      toast.error("Select Product Size");
+  // ─── Add to cart — requires variantId ──────────────────────
+  const addToCart = async (itemId, variantId, qty = 1) => {
+    if (!variantId) {
+      toast.error("Please select a size/weight");
       return;
     }
 
     let cartData = structuredClone(cartItems);
-    if (cartData[itemId]) {
-      if (cartData[itemId][size]) {
-        cartData[itemId][size] += 1;
-      } else {
-        cartData[itemId][size] = 1;
-      }
-    } else {
-      cartData[itemId] = {};
-      cartData[itemId][size] = 1;
-    }
+    if (!cartData[itemId]) cartData[itemId] = {};
+    cartData[itemId][variantId] = (cartData[itemId][variantId] || 0) + qty;
     setCartItems(cartData);
 
     if (token) {
       try {
-        await axios.post(
-          backendUrl + "/api/cart/add",
-          { itemId, size },
-          { headers: { token } }
-        );
+        // Send the final quantity directly instead of looping
+        await axios.post(backendUrl + "/api/cart/update", { itemId, variantId, quantity: cartData[itemId][variantId] }, { headers: { token } });
       } catch (error) {
         console.log(error);
         toast.error(error.message);
@@ -50,33 +42,33 @@ const ShopContextProvider = (props) => {
     }
   };
 
+  // ─── Get total item count ───────────────────────────────────
   const getCartCount = () => {
-    let totalCount = 0;
-    for (const items in cartItems) {
-      for (const item in cartItems[items]) {
-        try {
-          if (cartItems[items][item] > 0) {
-            totalCount += cartItems[items][item];
-          }
-        } catch (error) {}
+    let total = 0;
+    for (const productId in cartItems) {
+      for (const variantId in cartItems[productId]) {
+        const qty = cartItems[productId][variantId];
+        if (qty > 0) total += qty;
       }
     }
-
-    return totalCount;
+    return total;
   };
 
-  const updateQuantity = async (itemId, size, quantity) => {
+  // ─── Update quantity (0 = remove) ──────────────────────────
+  const updateQuantity = async (itemId, variantId, quantity) => {
     let cartData = structuredClone(cartItems);
-    cartData[itemId][size] = quantity;
+    if (!cartData[itemId]) cartData[itemId] = {};
+    if (quantity <= 0) {
+      delete cartData[itemId][variantId];
+      if (Object.keys(cartData[itemId]).length === 0) delete cartData[itemId];
+    } else {
+      cartData[itemId][variantId] = quantity;
+    }
     setCartItems(cartData);
 
     if (token) {
       try {
-        await axios.post(
-          backendUrl + "/api/cart/update",
-          { itemId, size, quantity },
-          { headers: { token } }
-        );
+        await axios.post(backendUrl + "/api/cart/update", { itemId, variantId, quantity }, { headers: { token } });
       } catch (error) {
         console.log(error);
         toast.error(error.message);
@@ -84,21 +76,25 @@ const ShopContextProvider = (props) => {
     }
   };
 
+  // ─── Get cart total — uses variant price ───────────────────
   const getCartAmount = () => {
-    let totalAmount = 0;
-    for (const items in cartItems) {
-      let itemInfo = products.find((product) => product._id === items);
-      for (const item in cartItems[items]) {
-        try {
-          if (cartItems[items][item] > 0) {
-            totalAmount += itemInfo.price * cartItems[items][item];
-          }
-        } catch (error) {}
+    let total = 0;
+    for (const productId in cartItems) {
+      const product = products.find(p => p._id === productId);
+      if (!product) continue;
+      for (const variantId in cartItems[productId]) {
+        const qty = cartItems[productId][variantId];
+        if (qty <= 0) continue;
+        // Find variant price
+        const variant = product.variants?.find(v => v._id?.toString() === variantId || v._id === variantId);
+        const price = variant?.price ?? product.price ?? 0;
+        total += price * qty;
       }
     }
-    return totalAmount;
+    return total;
   };
 
+  // ─── Fetch products ─────────────────────────────────────────
   const getProductsData = async () => {
     try {
       const response = await axios.get(backendUrl + "/api/product/list");
@@ -113,102 +109,87 @@ const ShopContextProvider = (props) => {
     }
   };
 
-  const getUserCart = async (token) => {
+  // ─── Fetch backend cart ─────────────────────────────────────
+  const getUserCart = async (tok) => {
     try {
-      const response = await axios.post(
-        backendUrl + "/api/cart/get",
-        {},
-        { headers: { token } }
-      );
+      const response = await axios.post(backendUrl + "/api/cart/get", {}, { headers: { token: tok } });
       if (response.data.success) {
-        setCartItems(response.data.cartData);
+        setCartItems(response.data.cartData || {});
       }
     } catch (error) {
       console.log(error);
-      toast.error(error.message);
     }
   };
 
-  // Merge local guest cart into backend cart after login
+  // ─── Merge guest cart on login ──────────────────────────────
   const mergeGuestCart = async (newToken, localCart) => {
     if (!localCart || Object.keys(localCart).length === 0) {
       getUserCart(newToken);
       return;
     }
     try {
-      // Fetch existing backend cart
       const res = await axios.post(backendUrl + "/api/cart/get", {}, { headers: { token: newToken } });
       const backendCart = res.data.success ? (res.data.cartData || {}) : {};
 
-      // Merge: combine quantities, local wins on new items
       const merged = structuredClone(backendCart);
-      for (const itemId in localCart) {
-        for (const size in localCart[itemId]) {
-          const qty = localCart[itemId][size];
+      for (const productId in localCart) {
+        for (const variantId in localCart[productId]) {
+          const qty = localCart[productId][variantId];
           if (qty <= 0) continue;
-          if (!merged[itemId]) merged[itemId] = {};
-          merged[itemId][size] = (merged[itemId][size] || 0) + qty;
+          if (!merged[productId]) merged[productId] = {};
+          merged[productId][variantId] = (merged[productId][variantId] || 0) + qty;
         }
       }
 
-      // Push merged cart to backend
       await axios.post(backendUrl + "/api/cart/sync", { cartData: merged }, { headers: { token: newToken } });
       setCartItems(merged);
     } catch {
-      // Fallback: just load backend cart
       getUserCart(newToken);
     }
   };
 
-  useEffect(() => {
-    getProductsData();
-  }, []);
+  useEffect(() => { getProductsData(); }, []);
 
-  // Validate stored token on app startup — clears stale tokens (e.g. after DB switch)
+  // Validate stored token on startup
   useEffect(() => {
     const storedToken = localStorage.getItem("token");
-    if (!token && storedToken) {
-      axios.post(backendUrl + "/api/user/profile", {}, { headers: { token: storedToken } })
-        .then(res => {
-          if (res.data.success) {
-            setToken(storedToken);
-            getUserCart(storedToken);
-          } else {
-            localStorage.removeItem("token");
-          }
-        })
-        .catch(() => {
-          localStorage.removeItem("token");
-        });
+    if (!storedToken) {
+      setTokenReady(true); // no token — ready immediately
+      return;
     }
+    axios.post(backendUrl + "/api/user/profile", {}, { headers: { token: storedToken } })
+      .then(res => {
+        if (res.data.success) {
+          setToken(storedToken);
+          getUserCart(storedToken);
+        } else {
+          localStorage.removeItem("token");
+        }
+      })
+      .catch(() => localStorage.removeItem("token"))
+      .finally(() => setTokenReady(true)); // always mark ready when done
   }, []);
 
   const value = {
     products,
     currency,
     delivery_fee,
-    search,
-    setSearch,
-    showSearch,
-    setShowSearch,
-    cartItems,
+    search, setSearch,
+    showSearch, setShowSearch,
+    cartItems, setCartItems,
     addToCart,
     getCartCount,
     updateQuantity,
     getCartAmount,
     navigate,
     backendUrl,
-    token,
-    setToken,
-    setCartItems,
-    deliveryAddress,
-    setDeliveryAddress,
+    token, setToken,
+    tokenReady,
+    deliveryAddress, setDeliveryAddress,
     mergeGuestCart,
   };
 
-  return (
-    <ShopContext.Provider value={value}>{props.children}</ShopContext.Provider>
-  );
+  return <ShopContext.Provider value={value}>{props.children}</ShopContext.Provider>;
 };
 
 export default ShopContextProvider;

@@ -84,6 +84,9 @@ const getDashboardStats = async (req, res) => {
     // Recent 10 orders
     const recentOrders = await orderModel.find().sort({ date: -1 }).limit(10);
 
+    // Recent 5 products added
+    const recentProducts = await productModel.find().sort({ createdAt: -1 }).limit(5).select('name image price category createdAt');
+
     // Low stock count
     const lowStockCount = await productModel.countDocuments({ $expr: { $lte: ['$stock', '$lowStockThreshold'] }, isActive: true });
 
@@ -102,7 +105,7 @@ const getDashboardStats = async (req, res) => {
 
     res.json({ success: true, stats: {
       totalOrders, totalRevenue, totalUsers, totalProducts, todayOrders,
-      statusBreakdown, revenueByDay, revenueByMonth, recentOrders,
+      statusBreakdown, revenueByDay, revenueByMonth, recentOrders, recentProducts,
       lowStockCount, activeCoupons, newUsersToday, pendingOrders, recentlyActive,
     }});
   } catch (e) {
@@ -254,44 +257,102 @@ export {
 // ─── Inventory Management ─────────────────────────────────────
 export const getInventory = async (req, res) => {
   try {
-    const products = await productModel.find().select('name sku category stock lowStockThreshold isActive image price').sort({ stock: 1 });
-    const lowStock = products.filter(p => p.stock <= p.lowStockThreshold && p.isActive);
-    res.json({ success: true, products, lowStockCount: lowStock.length });
-  } catch (e) {
-    res.json({ success: false, message: e.message });
-  }
+    const products = await productModel.find().select('name sku category stock lowStockThreshold isActive image price variants').sort({ name: 1 });
+
+    // Flatten to variant-level rows
+    const rows = [];
+    for (const p of products) {
+      if (p.variants && p.variants.length > 0) {
+        for (const v of p.variants) {
+          rows.push({
+            productId: p._id,
+            productName: p.name,
+            productImage: p.image?.[0],
+            category: p.category,
+            variantId: v._id,
+            label: v.label,
+            sku: v.sku || '',
+            price: v.price,
+            stock: v.stock || 0,
+            reservedStock: v.reservedStock || 0,
+            lowStockThreshold: v.lowStockThreshold || 10,
+            isActive: v.isActive,
+          });
+        }
+      } else {
+        // Legacy flat product
+        rows.push({
+          productId: p._id,
+          productName: p.name,
+          productImage: p.image?.[0],
+          category: p.category,
+          variantId: null,
+          label: p.sizes?.[0] || '—',
+          sku: p.sku || '',
+          price: p.price || 0,
+          stock: p.stock || 0,
+          reservedStock: 0,
+          lowStockThreshold: p.lowStockThreshold || 10,
+          isActive: p.isActive,
+        });
+      }
+    }
+
+    const lowStockCount = rows.filter(r => r.stock > 0 && r.stock <= r.lowStockThreshold && r.isActive).length;
+    res.json({ success: true, products: rows, lowStockCount });
+  } catch (e) { res.json({ success: false, message: e.message }); }
 };
 
 export const adjustStock = async (req, res) => {
   try {
-    const { productId, adjustment, reason } = req.body;
+    const { productId, variantId, adjustment, reason } = req.body;
     const product = await productModel.findById(productId);
     if (!product) return res.json({ success: false, message: 'Product not found' });
 
-    const oldStock = product.stock;
-    const delta = Number(adjustment);
-    const newStock = Math.max(0, oldStock + delta);
-    product.stock = newStock;
-    await product.save();
-
-    // Write movement log
     const { default: inventoryMovementModel } = await import('../models/inventoryMovementModel.js');
-    await inventoryMovementModel.create({
-      productId: product._id,
-      productName: product.name,
-      type: delta > 0 ? 'manual_increase' : 'manual_decrease',
-      delta,
-      oldStock,
-      newStock,
-      reason: reason || '',
-      actorId: req.admin._id.toString(),
-      actorType: 'admin',
-    });
+    const delta = Number(adjustment);
 
-    res.json({ success: true, stock: newStock, product: { _id: product._id, name: product.name, stock: newStock } });
-  } catch (e) {
-    res.json({ success: false, message: e.message });
-  }
+    if (variantId && product.variants?.length > 0) {
+      // Variant-level adjustment
+      const vIdx = product.variants.findIndex(v => v._id.toString() === variantId);
+      if (vIdx < 0) return res.json({ success: false, message: 'Variant not found' });
+
+      const oldStock = product.variants[vIdx].stock;
+      const newStock = Math.max(0, oldStock + delta);
+      product.variants[vIdx].stock = newStock;
+      await product.save();
+
+      await inventoryMovementModel.create({
+        productId: product._id,
+        productName: `${product.name} (${product.variants[vIdx].label})`,
+        type: delta > 0 ? 'manual_increase' : 'manual_decrease',
+        delta, oldStock, newStock,
+        reason: reason || '',
+        actorId: req.admin._id.toString(),
+        actorType: 'admin',
+      });
+
+      res.json({ success: true, stock: newStock, variantId });
+    } else {
+      // Legacy flat product
+      const oldStock = product.stock || 0;
+      const newStock = Math.max(0, oldStock + delta);
+      product.stock = newStock;
+      await product.save();
+
+      await inventoryMovementModel.create({
+        productId: product._id,
+        productName: product.name,
+        type: delta > 0 ? 'manual_increase' : 'manual_decrease',
+        delta, oldStock, newStock,
+        reason: reason || '',
+        actorId: req.admin._id.toString(),
+        actorType: 'admin',
+      });
+
+      res.json({ success: true, stock: newStock });
+    }
+  } catch (e) { res.json({ success: false, message: e.message }); }
 };
 
 export const getInventoryMovements = async (req, res) => {

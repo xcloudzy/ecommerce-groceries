@@ -21,7 +21,7 @@ const statusIcon = {
 };
 
 const Profile = () => {
-  const { token, setToken, setCartItems, backendUrl, navigate, currency } = useContext(ShopContext);
+  const { token, setToken, setCartItems, backendUrl, navigate, currency, tokenReady } = useContext(ShopContext);
   const [userData, setUserData]               = useState(null);
   const [orders, setOrders]                   = useState([]);
   const [ordersLoading, setOrdersLoading]     = useState(true);
@@ -30,10 +30,11 @@ const Profile = () => {
   const [editingAddress, setEditingAddress]   = useState(null);
 
   useEffect(() => {
+    if (!tokenReady) return; // wait for startup token check before redirecting
     if (!token) { navigate('/login'); return; }
     getUserProfile();
     loadOrders();
-  }, [token]);
+  }, [token, tokenReady]);
 
   const getUserProfile = async () => {
     try {

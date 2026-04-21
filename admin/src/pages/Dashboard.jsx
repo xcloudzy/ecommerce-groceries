@@ -81,43 +81,50 @@ export default function Dashboard({ token }) {
         <KpiCard label="Total Revenue"   value={`${currency}${stats?.totalRevenue?.toFixed(0)}`} color="bg-emerald-500/10 text-emerald-400" sub={{ icon: '₹', text: 'All time' }} />
         {/* Total Orders — with delivered & cancelled sub-stats */}
         <div onClick={() => navigate('/orders')}
-          className="card p-5 flex flex-col gap-2 cursor-pointer hover:border-white/[0.12] transition-all">
-          <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center text-lg">📦</div>
-            <p className="text-3xl font-bold text-white">{stats?.totalOrders}</p>
+          className="card p-5 flex flex-col gap-3 cursor-pointer hover:border-white/[0.12] transition-all">
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center text-lg flex-shrink-0">📦</div>
+            <div>
+              <p className="section-label">Total Orders</p>
+              <p className="text-xs text-slate-500">{stats?.todayOrders} today</p>
+            </div>
           </div>
-          <div>
-            <p className="section-label">Total Orders</p>
-            <p className="text-xs text-slate-500 mt-0.5">{stats?.todayOrders} today</p>
-          </div>
-          <div className="border-t border-white/[0.06] pt-2 grid grid-cols-2 gap-2 mt-1">
+          <div className="grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-3">
+            <div>
+              <p className="text-[10px] text-slate-600 uppercase tracking-wider font-semibold">Total</p>
+              <p className="text-2xl font-bold text-white mt-1">{stats?.totalOrders}</p>
+            </div>
             <div>
               <p className="text-[10px] text-slate-600 uppercase tracking-wider font-semibold">Delivered</p>
-              <p className="text-sm font-bold text-emerald-400 mt-0.5">{stats?.statusBreakdown?.['Delivered'] || 0}</p>
+              <p className="text-2xl font-bold text-emerald-400 mt-1">{stats?.statusBreakdown?.['Delivered'] || 0}</p>
             </div>
             <div>
               <p className="text-[10px] text-slate-600 uppercase tracking-wider font-semibold">Cancelled</p>
-              <p className="text-sm font-bold text-red-400 mt-0.5">{stats?.statusBreakdown?.['Cancelled'] || 0}</p>
+              <p className="text-2xl font-bold text-red-400 mt-1">{stats?.statusBreakdown?.['Cancelled'] || 0}</p>
             </div>
           </div>
         </div>
         {/* Total Users — with online sub-stat */}
         <div onClick={() => navigate('/users')}
-          className="card p-5 flex flex-col gap-2 cursor-pointer hover:border-white/[0.12] transition-all">
-          <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center text-lg">👤</div>
-            <p className="text-3xl font-bold text-white">{stats?.totalUsers}</p>
+          className="card p-5 flex flex-col gap-3 cursor-pointer hover:border-white/[0.12] transition-all">
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center text-lg flex-shrink-0">👤</div>
+            <div>
+              <p className="section-label">Total Users</p>
+              <p className="text-xs text-slate-500">{stats?.newUsersToday} new today</p>
+            </div>
           </div>
-          <div>
-            <p className="section-label">Total Users</p>
-            <p className="text-xs text-slate-500 mt-0.5">{stats?.newUsersToday} new today</p>
-          </div>
-          <div className="border-t border-white/[0.06] pt-2 mt-1">
-            <p className="text-[10px] text-slate-600 uppercase tracking-wider font-semibold">Online now</p>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <p className="text-sm font-bold text-emerald-400">{stats?.recentlyActive || 0}</p>
-              <p className="text-[10px] text-slate-600">active in last 15 min</p>
+          <div className="grid grid-cols-2 gap-2 border-t border-white/[0.06] pt-3">
+            <div>
+              <p className="text-[10px] text-slate-600 uppercase tracking-wider font-semibold">Total</p>
+              <p className="text-2xl font-bold text-white mt-1">{stats?.totalUsers}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-slate-600 uppercase tracking-wider font-semibold">Online now</p>
+              <div className="flex items-center gap-1.5 mt-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse flex-shrink-0" />
+                <p className="text-2xl font-bold text-emerald-400">{stats?.recentlyActive || 0}</p>
+              </div>
             </div>
           </div>
         </div>
@@ -130,7 +137,7 @@ export default function Dashboard({ token }) {
           { label: 'Pending Orders',  value: stats?.pendingOrders,  color: 'text-blue-400',   bg: 'bg-blue-500/10',   link: '/orders' },
           { label: 'Low Stock',       value: stats?.lowStockCount,  color: stats?.lowStockCount > 0 ? 'text-amber-400' : 'text-slate-400', bg: 'bg-amber-500/10', link: '/inventory' },
           { label: 'Active Coupons',  value: stats?.activeCoupons,  color: 'text-emerald-400', bg: 'bg-emerald-500/10', link: '/coupons' },
-          { label: 'New Users Today', value: stats?.newUsersToday,  color: 'text-purple-400',  bg: 'bg-purple-500/10', link: '/users' },
+          { label: 'New Products',    value: stats?.totalProducts,  color: 'text-purple-400',  bg: 'bg-purple-500/10', link: '/products' },
         ].map(c => (
           <div key={c.label} onClick={() => navigate(c.link)}
             className="card p-4 flex items-center gap-3 cursor-pointer hover:border-white/[0.12] transition-all">
@@ -222,23 +229,24 @@ export default function Dashboard({ token }) {
           </div>
         </div>
 
-        {/* Top products */}
+        {/* Recent products */}
         <div className="card overflow-hidden">
-          <div className="px-5 py-4 border-b border-white/[0.06]">
-            <p className="font-semibold text-white text-sm">Top Products</p>
+          <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
+            <p className="font-semibold text-white text-sm">Recently Added</p>
+            <button onClick={() => navigate('/products')} className="text-xs text-emerald-400 hover:text-emerald-300 font-medium">View all →</button>
           </div>
           <div className="divide-y divide-white/[0.04]">
-            {topProducts.slice(0,6).map((p, i) => (
-              <div key={i} className="flex items-center gap-3 px-5 py-3">
-                <span className="text-slate-600 text-xs font-bold w-4">#{i+1}</span>
-                {p.image && <img src={p.image} className="w-8 h-8 rounded-lg object-cover flex-shrink-0" alt="" />}
+            {stats?.recentProducts?.map((p, i) => (
+              <div key={i} className="flex items-center gap-3 px-5 py-3 hover:bg-white/[0.02] transition-colors cursor-pointer" onClick={() => navigate('/products')}>
+                <img src={p.image?.[0]} className="w-9 h-9 rounded-lg object-cover flex-shrink-0" alt="" />
                 <div className="flex-1 min-w-0">
                   <p className="text-white text-xs font-medium truncate">{p.name}</p>
-                  <p className="text-slate-500 text-[11px]">{p.count} sold</p>
+                  <p className="text-slate-500 text-[11px]">{p.category}</p>
                 </div>
-                <p className="text-emerald-400 font-semibold text-sm">{currency}{p.revenue?.toFixed(0)}</p>
+                <p className="text-emerald-400 font-semibold text-sm flex-shrink-0">{currency}{p.price}</p>
               </div>
             ))}
+            {!stats?.recentProducts?.length && <p className="text-slate-600 text-sm text-center py-8">No products yet</p>}
           </div>
         </div>
       </div>

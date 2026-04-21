@@ -12,32 +12,18 @@ import OrderDetail from './pages/OrderDetail';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import SearchBar from './components/SearchBar';
-import { ToastContainer, toast, Slide } from 'react-toastify';
+import { ToastContainer, Slide } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css'
 import Verify from './pages/Verify';
 import Profile from './pages/Profile';
 
 const App = () => {
   const location = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
 
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [location.pathname]);
   return (
     <div className='w-full'>
-      <ToastContainer
-        position="top-center"
-        autoClose={1500}
-        hideProgressBar
-        newestOnTop
-        closeOnClick
-        pauseOnHover={false}
-        draggable={false}
-        transition={Slide}
-        toastClassName="fresh-toast"
-        bodyClassName="fresh-toast-body"
-        closeButton={false}
-      />
+      <ToastContainer position="top-center" autoClose={1500} hideProgressBar newestOnTop closeOnClick pauseOnHover={false} draggable={false} transition={Slide} toastClassName="fresh-toast" bodyClassName="fresh-toast-body" closeButton={false} />
       <Navbar />
       <SearchBar />
       <div className='px-[5%] sm:px-[7%] md:px-[9%] lg:px-[11%]'>
@@ -53,10 +39,10 @@ const App = () => {
           <Route path='/profile' element={<Profile/>} />
           <Route path='/verify' element={<Verify/>} />
         </Routes>
-        <Footer/>
       </div>
+      <Footer />
     </div>
-  )
-}
+  );
+};
 
-export default App
+export default App;

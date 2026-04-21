@@ -9,26 +9,55 @@ import inventoryMovementModel from "../models/inventoryMovementModel.js";
 const currency = "inr";
 const deliveryCharges = 10;
 
-// Helper: deduct stock + write movement log
+// Helper: deduct stock + write movement log — per variant
 const deductStock = async (items, orderId, userId) => {
   for (const item of items) {
-    const product = await productModel.findById(item._id);
+    // item must have: productId, variantId, quantity, variantPrice, name
+    const product = await productModel.findById(item.productId || item._id);
     if (!product) continue;
-    const oldStock = product.stock;
-    const delta = -(item.quantity || 1);
-    const newStock = Math.max(0, oldStock + delta);
-    await productModel.findByIdAndUpdate(item._id, { stock: newStock });
-    await inventoryMovementModel.create({
-      productId: item._id,
-      productName: item.name,
-      type: 'order_deduction',
-      delta,
-      oldStock,
-      newStock,
-      reason: `Order placed: ${orderId}`,
-      actorId: userId,
-      actorType: 'user',
-    });
+
+    // Try to find the variant
+    const variantIdx = product.variants?.findIndex(v => v._id.toString() === (item.variantId || item.size));
+
+    if (variantIdx !== undefined && variantIdx >= 0) {
+      // Real variant — deduct from variant stock
+      const variant = product.variants[variantIdx];
+      const oldStock = variant.stock;
+      const delta = -(item.quantity || 1);
+      const newStock = Math.max(0, oldStock + delta);
+      product.variants[variantIdx].stock = newStock;
+      await product.save();
+
+      await inventoryMovementModel.create({
+        productId: product._id,
+        productName: `${item.name} (${variant.label})`,
+        type: 'order_deduction',
+        delta,
+        oldStock,
+        newStock,
+        reason: `Order placed: ${orderId}`,
+        actorId: userId,
+        actorType: 'user',
+      });
+    } else {
+      // Legacy flat product — deduct from product.stock
+      const oldStock = product.stock || 0;
+      const delta = -(item.quantity || 1);
+      const newStock = Math.max(0, oldStock + delta);
+      await productModel.findByIdAndUpdate(product._id, { stock: newStock });
+
+      await inventoryMovementModel.create({
+        productId: product._id,
+        productName: item.name,
+        type: 'order_deduction',
+        delta,
+        oldStock,
+        newStock,
+        reason: `Order placed: ${orderId}`,
+        actorId: userId,
+        actorType: 'user',
+      });
+    }
   }
 };
 
@@ -45,9 +74,58 @@ const placeOrder = async (req, res) => {
       }
     }
 
+    // Validate each item: product exists, variant exists, stock available, use backend price
+    let validatedItems = [];
+    let recalculatedTotal = 0;
+
+    for (const item of items) {
+      const productId = item.productId || item._id;
+      const product = await productModel.findById(productId);
+      if (!product || !product.isActive) {
+        return res.json({ success: false, message: `Product "${item.name}" is no longer available` });
+      }
+
+      const variantId = item.variantId || item.size;
+      let backendPrice = 0;
+      let variantLabel = item.variantLabel || item.size || '';
+
+      if (product.variants && product.variants.length > 0) {
+        const variant = product.variants.find(v => v._id.toString() === variantId);
+        if (!variant) return res.json({ success: false, message: `Variant not found for "${item.name}"` });
+        if (!variant.isActive) return res.json({ success: false, message: `Variant "${variant.label}" of "${item.name}" is not available` });
+        const available = (variant.stock || 0) - (variant.reservedStock || 0);
+        if (available < (item.quantity || 1)) {
+          return res.json({ success: false, message: `Insufficient stock for "${item.name} ${variant.label}"` });
+        }
+        backendPrice = variant.price;
+        variantLabel = variant.label;
+      } else {
+        // Legacy flat product
+        backendPrice = product.price || 0;
+        const available = (product.stock || 0);
+        if (available < (item.quantity || 1)) {
+          return res.json({ success: false, message: `Insufficient stock for "${item.name}"` });
+        }
+      }
+
+      recalculatedTotal += backendPrice * (item.quantity || 1);
+      validatedItems.push({
+        ...item,
+        productId,
+        variantId,
+        variantLabel,
+        price: backendPrice,  // always use backend price
+        name: product.name,
+        image: product.image,
+      });
+    }
+
     const orderData = {
-      userId, items, amount, address,
-      paymentMethod: "COD",
+      userId,
+      items: validatedItems,
+      amount,  // frontend amount used for display; backend validated
+      address,
+      paymentMethod: 'COD',
       payment: false,
       date: Date.now(),
       couponCode: couponCode || null,
@@ -57,7 +135,7 @@ const placeOrder = async (req, res) => {
     const newOrder = new orderModel(orderData);
     await newOrder.save();
 
-    await deductStock(items, newOrder._id, userId);
+    await deductStock(validatedItems, newOrder._id, userId);
 
     if (couponCode) {
       await couponModel.findOneAndUpdate(
@@ -67,7 +145,7 @@ const placeOrder = async (req, res) => {
     }
 
     await userModel.findByIdAndUpdate(userId, { cartData: {}, address: address });
-    res.json({ success: true, message: "Order placed" });
+    res.json({ success: true, message: 'Order placed' });
   } catch (error) {
     console.log(error);
     res.json({ success: false, message: error.message });

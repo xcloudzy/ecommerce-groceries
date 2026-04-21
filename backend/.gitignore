@@ -1,0 +1,18 @@
+node_modules
+
+# Environment variables — never commit
+.env
+.env.*
+!.env.example
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# MongoDB memory server cache
+.cache-mongodb-memory-server/
